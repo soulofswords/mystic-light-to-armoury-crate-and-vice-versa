@@ -1,0 +1,6 @@
+@echo off
+cd /d "%~dp0"
+set "testexe=%TEMP%\bridge-test-%RANDOM%.exe"
+"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe" /nologo /platform:x86 /out:"%testexe%" /main:Regression CrossBrand.cs MysticDevices.cs Regression.cs AsusAuraSDK.cs MsiMysticLight.cs SyncCoordinator.cs /r:System.Management.dll /r:Microsoft.CSharp.dll || exit /b 1
+"%testexe%"
+exit /b %errorlevel%

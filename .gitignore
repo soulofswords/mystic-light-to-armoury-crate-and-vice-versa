@@ -1,0 +1,18 @@
+bin/
+obj/
+.vs/
+*.dll
+*.exe
+*.zip
+*.pdb
+*.user
+*.log
+.env*
+# Local probes, earlier build experiments and machine-specific diagnostics
+/check_*.ps1
+/dump_*.ps1
+/probe_*.ps1
+/test_*.ps1
+/test_*.bat
+/build.ps1
+/build.bat
