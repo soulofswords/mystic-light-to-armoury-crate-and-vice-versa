@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 
 namespace MSI_ASUS_RGB_Bridge
@@ -25,6 +27,52 @@ namespace MSI_ASUS_RGB_Bridge
         [DllImport(Lib, CallingConvention=CallingConvention.Cdecl)]
         static extern int MLAPI_SetLedColor([MarshalAs(UnmanagedType.BStr)] string type, int index, int r, int g, int b);
 
+        [DllImport(Lib, CallingConvention=CallingConvention.Cdecl)]
+        static extern int MLAPI_GetLedColor([MarshalAs(UnmanagedType.BStr)] string type, int index, out int r, out int g, out int b);
+
+        public static bool CheckLibrary()
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Lib);
+            if (File.Exists(path))
+            {
+                using (var sha = SHA256.Create())
+                using (var file = File.OpenRead(path))
+                    if (BitConverter.ToString(sha.ComputeHash(file)).Replace("-","") ==
+                        "E95D541746ED036B1D5BA3E37F401E69ABA498E2E1303002AD250CF19C51158F") return true;
+            }
+            Console.WriteLine("Install MSI's original x86 MysticLight_SDK.dll 1.0.0.8 in " + Path.GetDirectoryName(path));
+            return false;
+        }
+
+        internal static string SelectStyle(string requested,string[] available)
+        {
+            if (available==null) return null;
+            string[] choices;
+            switch(requested)
+            {
+                case "NoAnimation": choices=new[]{"NoAnimation","Steady","Static"}; break;
+                case "ColorShift": choices=new[]{"ColorShift","Color Cycle","Rainbow"}; break;
+                case "Random": choices=new[]{"Random","Meteor"}; break;
+                case "Flashing": choices=new[]{"Flashing","Strobing"}; break;
+                default: choices=new[]{requested}; break;
+            }
+            foreach(string choice in choices)
+            {
+                string match=Array.Find(available,x=>string.Equals(choice,x,StringComparison.OrdinalIgnoreCase));
+                if(match!=null)return match;
+            }
+            return null;
+        }
+
+        // LEDKeeper can briefly return -101 while changing the current effect.
+        internal static int WriteWithRetry(Func<int> write)
+        {
+            int code=write();
+            if(code!=-101) return code;
+            System.Threading.Thread.Sleep(150);
+            return write();
+        }
+
         bool ready;
         public bool Open()
         {
@@ -34,7 +82,7 @@ namespace MSI_ASUS_RGB_Bridge
             return ready;
         }
 
-        public bool Visit(string target, int rgb)
+        public bool Visit(string target, int rgb, string requested = "NoAnimation")
         {
             string[] types, counts;
             int code = MLAPI_GetDeviceInfo(out types, out counts);
@@ -48,26 +96,41 @@ namespace MSI_ASUS_RGB_Bridge
             {
                 string type = types[i];
                 int count;
-                if (rgb < 0) Console.WriteLine("MSI {0}: {1} zones",type,counts[i]);
+                if (target == "") Console.WriteLine("MSI {0}: {1} zones",type,counts[i]);
                 if (!int.TryParse(counts[i],out count) || count <= 0) continue;
-                if (rgb < 0 || !CrossBrand.Matches(target,type)) continue;
+                if (target == "" || !CrossBrand.Matches(target,type)) continue;
                 for (int zone=0; zone<count; zone++)
                 {
                     string name;
                     string[] styles;
                     code = MLAPI_GetLedInfo(type,zone,out name,out styles);
-                    if (code==0 && styles!=null)
+                    if(code==-101) { System.Threading.Thread.Sleep(150); code=MLAPI_GetLedInfo(type,zone,out name,out styles); }
+                    string style=SelectStyle(requested,styles);
+                    if(code==0 && style==null)
                     {
-                        string steady = Array.Find(styles,s => string.Equals(s,"Steady",StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(s,"Static",StringComparison.OrdinalIgnoreCase));
-                        if (steady != null) code = MLAPI_SetLedStyle(type,zone,steady);
+                        Console.WriteLine("{0} {1} has no {2} equivalent.",type,name,requested);
+                        continue;
                     }
-                    if (code==0) code=MLAPI_SetLedColor(type,zone,rgb>>16,(rgb>>8)&255,rgb&255);
-                    if (code==0) applied++; else failed++;
-                    Console.WriteLine("MSI {0} zone {1}: {2}",type,zone,code==0 ? "accepted" : "SDK error "+code);
+                    if (code==0) code=WriteWithRetry(()=>MLAPI_SetLedStyle(type,zone,style));
+                    bool useColor=rgb>=0 && (requested=="NoAnimation" || requested=="Breathing" || requested=="Flashing");
+                    if(code==0 && useColor)
+                        code=WriteWithRetry(()=>MLAPI_SetLedColor(type,zone,rgb>>16,(rgb>>8)&255,rgb&255));
+                    if(code==0)
+                    {
+                        applied++;
+                        Console.WriteLine("{0} {1}: {2} accepted",type,name,style);
+                        int r,g,b;
+                        if(useColor && MLAPI_GetLedColor(type,zone,out r,out g,out b)==0)
+                            Console.WriteLine("  SDK readback RGB({0}, {1}, {2})",r,g,b);
+                    }
+                    else
+                    {
+                        failed++;
+                        Console.WriteLine("{0} {1}: SDK error {2}",type,name,code);
+                    }
                 }
             }
-            if (rgb<0) return types.Length>0;
+            if (target=="") return types.Length>0;
             if (applied==0) Console.WriteLine("No matching writable MSI zones. Run list-msi to inspect device types.");
             return applied>0 && failed==0;
         }

@@ -16,7 +16,7 @@ namespace MSI_ASUS_RGB_Bridge
         private readonly AsusAuraCOMController _asus = new AsusAuraCOMController();
         private readonly MsiMysticLight _msi = new MsiMysticLight();
         private readonly object _gate = new object();
-        private RainbowPlayer _player;
+        private EffectPlayer _player;
         private Thread _loop;
         private volatile bool _running;
         private int _lastSourceColor = -1;
@@ -32,7 +32,7 @@ namespace MSI_ASUS_RGB_Bridge
             if (Direction == SyncDirection.MsiToAsus)
             {
                 int board = _msi.Read();
-                if (_msi.RainbowMode != 0) Log("MSI board setting: Rainbow");
+                if (_msi.Style!="Steady") Log("MSI board setting: "+_msi.Style);
                 else Log(board < 0 ? "MSI: waiting for a saved Mystic Light colour." : "MSI board setting: " + Hex(board));
                 Log("Scanning for ASUS GPU on first write. Allow about 30 seconds for Aura startup.");
                 return _asus.IsConnected;
@@ -59,7 +59,7 @@ namespace MSI_ASUS_RGB_Bridge
             {
                 if (direction == SyncDirection.MsiOnly || direction == SyncDirection.AsusToMsi)
                     _asus.Dispose();
-                _player = new RainbowPlayer();
+                _player = new EffectPlayer();
                 _asus.ResetAnimation();
                 Direction = direction;
                 _lastSourceColor = -1;
@@ -159,7 +159,7 @@ namespace MSI_ASUS_RGB_Bridge
 
         public string Status()
         {
-            if (_player.Active) return "Mode: " + Describe(Direction) + "\nEffect: Rainbow";
+            if (_player.Active) return "Mode: " + Describe(Direction) + "\nEffect: "+_player.Style;
             return "Mode: " + Describe(Direction) + "\nColour: " + (_color < 0 ? "unknown" : Hex(_color));
         }
 

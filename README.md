@@ -1,149 +1,43 @@
 # Mystic Light to Armoury Crate and Vice Versa
 
-A Windows RGB bridge for MSI Mystic Light and ASUS Aura Sync. Keep the bridge running while changing effects in the source app.
+[Download v1.1.0 for Windows](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/download/v1.1.0/Mystic-Light-Armoury-Crate-v1.1.0.zip) · [Release notes](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/tag/v1.1.0)
 
-**Tested hardware** — An MSI MAG B550 Tomahawk Max WiFi (MS-7C91) successfully controlled Steady and Rainbow on an ASUS TUF RTX 3080 with four lighting zones.
+Choose one app as the source. The bridge watches its saved lighting effect and drives compatible hardware from the other brand. Keep the console open. Quit before switching direction. This does not add hardware tiles or change the effect picker in the receiving app.
 
-**Reverse sync test** — The bridge read RGB(51, 102, 255) from Armoury Crate. With the MSI SDK flag enabled, the GPU and all-device launchers both reported MSI discovery error `-2`. The original mode 2 returned `API_ERROR` during login. No MSI lighting write was confirmed. The test system has an MSI motherboard and ASUS GPU. An ASUS motherboard with an MSI GPU still needs hardware testing.
+## Setup
 
-## Download and run on Windows
+Use Windows 10 or 11, .NET Framework 4.8, MSI Center with Mystic Light, and Armoury Crate with Aura Sync. Confirm each app recognizes its hardware. Download the ZIP above and choose **Extract All**. Keep the launchers and bin folder together. The bridge executables are unsigned.
 
-[Download the Windows ZIP](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/download/v1.0.0/Mystic-Light-Armoury-Crate-v1.0.0.zip) · [Release notes](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/tag/v1.0.0)
+### MSI Center controls ASUS lighting
 
-1. Use Windows 10 or 11 with .NET Framework 4.8. Install MSI Center with Mystic Light and ASUS Armoury Crate with Aura Sync. Check that each app recognizes its own hardware.
-2. Download the Windows ZIP above and choose **Extract All**. Keep the launchers and the `bin` folder together. The ZIP includes unsigned x86 executables and requires no compiler.
-3. For an MSI motherboard and ASUS graphics card, double-click **Start MSI to ASUS.bat**. In MSI Center → Mystic Light, select the motherboard and choose **Steady** or **Rainbow**, then **Apply**.
-4. Allow 30–60 seconds for Aura discovery. Look for the GPU zone count. A SONiX DDR warning can appear during a successful GPU scan.
-5. Leave the console open while syncing. Type **q** and press **Enter** to release the GPU. Quit before switching directions. To target every writable Aura device, use **MSI Center to All Aura.bat** instead.
+1. Open **Start MSI to ASUS.bat** for ASUS graphics cards or **MSI Center to All Aura.bat** for all writable Aura devices, including compatible third-party lights.
+2. In Mystic Light, select the motherboard and **Select All**, choose an LED Style, then click **Apply**. Allow up to a minute for the first scan. A SONiX memory warning can appear before a successful GPU scan.
+3. Change styles and click **Apply** again. Type **q** and press Enter to release control.
 
-### Trying the reverse direction
+The MS-7C91 board supplies the effect, speed and brightness through its PCH settings. The bridge renders the pattern locally. Other MSI boards fall back to color. Different clocks and LED layouts can produce different phases and timing.
 
-This direction supports a single static source color. Successful MSI lighting writes are unverified.
+### Armoury Crate controls MSI lighting
 
-1. In Armoury Crate → Lighting & Aura Sync → Sync devices, check the ASUS source. Choose **Aura Effects → Static → Single**. Run **Check Aura Color.bat** to check the saved RGB value.
-2. Obtain the [Mystic Light SDK from MSI](https://www.msi.com/Landing/mystic-light-rgb-gaming-pc/download). Place the x86 `MysticLight_SDK.dll` beside `CrossBrand.exe` in `bin\x86\CrossBrand`. The vendor DLL is distributed separately by MSI.
-3. MSI writes require SDK access. If your MSI Center version lacks that option or device discovery stalls, reverse sync may be unavailable. The option to overwrite third-party software after reboot is a separate setting.
-4. Run **List MSI Devices.bat**. If it lists your target, run **Armoury Crate to MSI GPU.bat** or **Armoury Crate to All MSI.bat**. Check for accepted zones and confirm the physical lights change. A source RGB reading alone only verifies the input.
+1. Download [MSI's Mystic Light SDK](https://www.msi.com/Landing/mystic-light-rgb-gaming-pc/download). Copy **MysticLight_SDK.dll** from the x86 build (version 1.0.0.8) to **bin\x86\CrossBrand** next to CrossBrand.exe. The vendor DLL is separate. The bridge checks the tested DLL's SHA-256 before use.
+2. In Armoury Crate → Lighting & Aura Sync → Sync devices, check the source device. Choose an effect under **Aura Effects**. Use **Single** for color effects. **Check Aura Color.bat** reports the detected effect and color when available.
+3. Run **List MSI Devices.bat**. MSI discovery and writes request Windows administrator approval. On the test system, ordinary user access timed out. No registry permission change or reboot override is needed.
+4. Run **Armoury Crate to All MSI.bat** for all listed devices or **Armoury Crate to MSI GPU.bat** for graphics cards only. Approve the prompt for the trusted local build. In the new console look for accepted zones. Press **R** to rescan or **Q** to quit. Reapply the desired profile in Mystic Light after quitting if needed.
 
+## Effect support
 
-## Build from source
-
-1. Install MSI Center with Mystic Light, Armoury Crate with Aura Sync, and Visual Studio 2022 Build Tools with the .NET Framework 4.8 targeting pack. The build scripts use the default Build Tools installation path.
-2. Run `build_csc.bat` for the GPU bridge and `build_cross.bat` for the additional launchers.
-3. Open **Start MSI to ASUS.bat**, select **Rainbow** or **Steady** in Mystic Light, and click **Apply**. Allow up to a minute for discovery.
-4. Type `q` and press Enter to release control before switching launchers.
-
-## Cross-brand launchers
-
-Run only one bridge at a time. Press Q in CrossBrand or type q and Enter in the original bridge before switching. These launchers mirror a saved color or supported Rainbow effect while running. They do not create device tiles in vendor apps.
-
-| Launcher | Source | Destination |
+| Source | Destination | Verification |
 |---|---|---|
-| MSI Center to All Aura.bat | Mystic Light motherboard Rainbow or Steady | All writable Aura SDK devices, including compatible third-party hardware |
-| Armoury Crate to MSI GPU.bat | Aura Sync Static, Single | Mystic Light GPU or VGA types |
-| Armoury Crate to All MSI.bat | Same | All devices exposed by the MSI SDK |
-| Check Aura Color.bat | Saved Aura script | Prints RGB without writing |
-| List MSI Devices.bat | Mystic Light SDK | Prints types and zone counts |
+| Mystic Light Rainbow, Breathing, Steady | Aura zone animations or steady color | Tested on an ASUS TUF RTX 3080 |
+| Mystic Light Off, Meteor, Stack, Flashing, Double Flashing, Lightning, Random, Color Ring, Planetary, Double Meteor, Energy, rainbow flashes | Generated patterns, Off sets black | Approximations, limited by zone layout |
+| Aura Static, Breathing, Rainbow, Dark | MSI NoAnimation, Breathing, Rainbow, Off | All five zones accepted each effect on a MAG B550 Tomahawk Max WiFi |
+| Aura Strobing, Color Cycle, Starry Night | MSI Flashing, Color Shift or Rainbow, Random or Meteor | Depends on the device's advertised styles. Physical results unverified |
 
-For Armoury Crate, check the source device in Lighting & Aura Sync → Sync devices. Select Aura Effects → Static → Single. The bridge reads LightingService's saved LastScript.xml. This format may differ between versions. If the source stops being readable, the last applied color can remain. MSI writes need compatible MSI Center and Mystic Light versions and third-party control. Error -3 means MSI's SDK could not find a supported MSI application. A device with a different type identifier can be selected with `bin\x86\CrossBrand\CrossBrand.exe type:ID` using the exact ID from List MSI Devices.
+An MSI graphics card with an ASUS motherboard still needs hardware testing. The reverse direction uses native MSI timing. Static and Breathing RGB values were read back from the MSI SDK. A zone may retry after a transient rejection. The bridge cannot reproduce music, live temperature, screen-reactive effects, custom layers or exact gradients. Unsupported modes may leave the last effect active or use a saved color. Avoid flashing effects if sensitive to flashing lights.
 
-Press R to reapply after connecting hardware. Only the MSI to Aura direction supports Rainbow. The Aura SDK can take up to a minute to scan. The device list depends on installed lighting services and hardware support.
+## Development
 
-Build with `build_cross.bat`. For MSI writes place the signed x86 MysticLight_SDK.dll from [MSI's development kit](https://www.msi.com/Landing/mystic-light-rgb-gaming-pc/download) next to CrossBrand.exe in bin\x86\CrossBrand. The original GPU-only launcher remains available.
+Run **build_csc.bat** and **build_cross.bat** with Visual Studio 2022 Build Tools and the .NET Framework 4.8 targeting pack in their default locations. Run **regression.bat** for simulated device checks. The build targets x86.
 
-## MSI motherboard to ASUS GPU
+Mode 1 in the original console drives the ASUS GPU. Interactive mode 2 hands off to CrossBrand for MSI_MB. The legacy manual motherboard commands use a separate RouterAPI path that failed login on the test system. Use the cross-brand launchers above for effect sync.
 
-Double-click **Start MSI to ASUS.bat**. In MSI Center, open Mystic Light, select the motherboard, choose Rainbow or Steady and click Apply. Keep the bridge open. Allow 30–60 seconds for Aura discovery. A SONiX DDR error can appear during discovery even when the GPU works. Look for the GPU zone count and the ASUS color. Type `q` and press Enter to release the GPU.
-
-Mode 1 reads the saved motherboard setting and only writes to the GPU during automatic sync. Leave the MSI SDK toggle unchanged for this use. On the MS-7C91 board the bridge recognizes Rainbow from the PCH setting and generates a continuous hue sweep across the available GPU zones. The speed levels use 12, 6 and 3 seconds per cycle. Brightness scales with the saved level. The motherboard and GPU have independent clocks and can show different colors at the same instant. A manual `c` command in mode 1 attempts writes to both controllers.
-
-## Modes
-
-Start the exe and press a number (or pass `-d N`):
-
-| Key | Mode | What happens |
-|-----|------|--------------|
-| 1 | MSI -> ASUS | Board colour is the source, GPU follows it |
-| 2 | ASUS -> MSI | GPU colour is the source, board follows it |
-| 3 | MSI only | No mirroring; `c <RRGGBB>` sends colours to the board only |
-| 4 | ASUS only | No mirroring; `c <RRGGBB>` sends colours to the GPU only |
-
-You can switch mode at any time by typing `1`, `2`, `3` or `4` at the prompt.
-
-## Requirements
-
-- Windows 10/11, .NET Framework 4.8
-- ASUS Armoury Crate installed with the Aura SDK (the bridge talks to `aura.sdk.1` over COM)
-- MSI Center with Mystic Light installed
-- Only motherboard writes require MSI third-party control. Automatic mode 1 works with this off.
-
-Check the MSI side at any time:
-
-```
-MSI_ASUS_RGB_Bridge.exe --test-msi
-```
-
-## Build
-
-```batch
-build_csc.bat
-```
-
-Output: `bin\x86\Release\MSI_ASUS_RGB_Bridge.exe` (must stay x86: the MSI router is an x86 assembly).
-
-## Usage
-
-```
-MSI_ASUS_RGB_Bridge.exe           ask which mode to use
-MSI_ASUS_RGB_Bridge.exe -d 2      start straight in mode 2
-MSI_ASUS_RGB_Bridge.exe -d 1 -i 200
-MSI_ASUS_RGB_Bridge.exe --setrgb FF0000 -d 4    send one colour and exit
-MSI_ASUS_RGB_Bridge.exe --test-msi              report MSI link + SDK toggle
-```
-
-Options: `-d <1|2|3|4>` mode, `-i <ms>` poll interval (default 500).
-
-At the prompt:
-
-```
-1 2 3 4      switch mode
-c <RRGGBB>   send a colour (mode 1/2: both sides, mode 3: board, mode 4: GPU)
-s            show mode and last colour sent
-h            help
-q            quit
-```
-
-## How it reads each side
-
-- **GPU colour** comes from the Aura SDK: every light of the GPU device is read and the brightest one is used
-  (so a zone that is switched off does not send the board to black).
-- **Board colour** comes from the PCH entry in MSI Center's LED SettingData registry value, with Profile_v2.txt as fallback.
-  `C:\MSI\MSI Center\Mystic Light\Profile\Profile_v2.txt`, which holds the last colour set in the Mystic Light UI.
-- For static colors only a *change* is pushed to the other side, so the two ends cannot chase each other.
-  Mode 2 additionally waits for a colour to hold for two polls, so an animated GPU effect does not make the board strobe.
-
-## Known limits
-
-- Other animations fall back to the saved color. The Rainbow style number is specific to the tested MSI board.
-- MSI writes need the third-party control toggle; without it the bridge reports the refusal instead of pretending to work.
-- The Aura SDK's first device scan takes about 30 seconds at startup (its own DRAM/SONiX probe times out).
-  Polling after that is fast.
-- On exit the bridge releases lighting control so Armoury Crate takes its own effect back.
-
-## Tests
-
-Run `regression.bat` to test with simulated Aura lights and MSI settings. The separate `--test-msi` command attempts to set the board to white if MSI writes are enabled.
-
-## Project layout
-
-```
-Program.cs           menu, prompt, argument parsing
-SyncCoordinator.cs   the four modes and the polling loop
-AsusAuraSDK.cs       Aura SDK COM wrapper (read + write)
-MsiMysticLight.cs    MSI RouterAPI wrapper (write) + profile reader (colour)
-BridgeEngine.cs      unused leftovers
-```
-
-## License
-
-MIT - see LICENSE.
+MIT license for the bridge. Vendor software and SDKs are separate.

@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Security.Principal;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -14,7 +16,7 @@ namespace MSI_ASUS_RGB_Bridge
 
         public static bool IsGpu(string type)
         {
-            return Regex.IsMatch(type ?? "", @"^(GPU|VGA|Graphics Card)([ _-]?\d+)?$", RegexOptions.IgnoreCase);
+            return Regex.IsMatch(type ?? "", @"^(?:MSI[_ -]?)?(GPU|VGA|Graphics Card)([ _-]?\d+)?$", RegexOptions.IgnoreCase);
         }
 
         public static bool Matches(string target,string type)
@@ -40,6 +42,11 @@ namespace MSI_ASUS_RGB_Bridge
             var effect=effects[0];
             if (!(effect.Attributes["key"]?.Value ?? "").StartsWith("Static",StringComparison.OrdinalIgnoreCase)
                 || effect.SelectSingleNode("waveList/wave[type!='ConstantWave']")!=null) return -1;
+            return ReadColor(effect);
+        }
+
+        static int ReadColor(XmlNode effect)
+        {
             double[] values=new double[3];
             int i=0;
             foreach (string field in new[]{"hue","saturation","lightness"})
@@ -53,15 +60,52 @@ namespace MSI_ASUS_RGB_Bridge
             return (Channel(h,s,l,0)<<16)|(Channel(h,s,l,8)<<8)|Channel(h,s,l,4);
         }
 
-        static int ReadAura()
+        public static string SourceStyle(string xml)
         {
+            var doc=new XmlDocument { XmlResolver=null };
+            doc.LoadXml(xml);
+            var effects=doc.SelectNodes("/root/effectList/effect");
+            string style=null;
+            foreach(XmlNode effect in effects)
+            {
+                string key=(effect.Attributes["key"]?.Value ?? "").ToLowerInvariant();
+                if(key.StartsWith("staticbackground")) continue;
+                string next=null;
+                if(key.StartsWith("staticsingle")) next="NoAnimation";
+                else if(key.StartsWith("breath")) next="Breathing";
+                else if(key.StartsWith("strob") || key.StartsWith("flash")) next="Flashing";
+                else if(key.StartsWith("rainbow")) next="Rainbow";
+                else if(key.StartsWith("colorcycle")) next="ColorShift";
+                else if(key.StartsWith("star")) next="Random";
+                else if(key.StartsWith("dark") || key.StartsWith("off")) next="Off";
+                if(next==null || (style!=null && style!=next)) return null;
+                style=next;
+            }
+            return style;
+        }
+
+        static string ReadAura(out int rgb)
+        {
+            rgb=-1;
             try
             {
-                string script=Path.Combine(AuraFolder,"script","LastScript.xml");
-                return StaticColor(File.ReadAllText(script));
+                var doc=new XmlDocument { XmlResolver=null };
+                doc.Load(Path.Combine(AuraFolder,"LastProfile.xml"));
+                var group=doc.SelectSingleNode("/root/device[@key='Group']");
+                if(group?.SelectSingleNode("isenabled")?.InnerText=="0" &&
+                    group.SelectSingleNode("scene[@key='S0']/mode/@key")?.Value=="1")return "Off";
+                string xml=File.ReadAllText(Path.Combine(AuraFolder,"script","LastScript.xml"));
+                string style=SourceStyle(xml);
+                if(style=="NoAnimation" || style=="Breathing" || style=="Flashing")
+                {
+                    doc.LoadXml(xml);
+                    var node=doc.SelectSingleNode("/root/effectList/effect[not(starts-with(@key,'StaticBackGround'))]");
+                    if(node==null || (rgb=ReadColor(node))<0)return null;
+                }
+                return style;
             }
-            catch (IOException) { return -1; }
-            catch (XmlException) { return -1; }
+            catch(IOException){return null;}
+            catch(XmlException){return null;}
         }
 
         static string Rgb(int n)
@@ -69,12 +113,13 @@ namespace MSI_ASUS_RGB_Bridge
             return string.Format("RGB({0}, {1}, {2})",n>>16,(n>>8)&255,n&255);
         }
 
-        static int Mirror(Func<int> read,Func<int,bool> write,AsusAuraCOMController aura=null)
+        static int Mirror(AsusAuraCOMController aura, MysticDevices msi, string target)
         {
-            var player = new RainbowPlayer();
+            var player = new EffectPlayer();
             var board = new MsiMysticLight();
             Console.WriteLine("Keep this window open. Press Q to quit or R to rescan.");
-            int last=-1, pending=-2;
+            string last=null, pending=null;
+            bool failed=false;
             DateTime retry=DateTime.MinValue;
             if (Console.IsInputRedirected)
                 new Thread(()=>{ Console.ReadLine(); stop=true; }) { IsBackground=true }.Start();
@@ -84,46 +129,86 @@ namespace MSI_ASUS_RGB_Bridge
                 {
                     var key=Console.ReadKey(true).Key;
                     if (key==ConsoleKey.Q) break;
-                    if (key==ConsoleKey.R) { aura?.ResetAnimation(); last=-1; retry=DateTime.MinValue; }
+                    if (key==ConsoleKey.R) { aura?.ResetAnimation(); last=null; retry=DateTime.MinValue; }
                 }
                 int color;
-                if (aura==null) color=read();
+                string style="NoAnimation";
+                if (aura==null) style=ReadAura(out color);
                 else if (player.Tick(board,aura,true,out color))
                 {
-                    last=-1;
-                    pending=-2;
+                    last=pending=null;
                     Thread.Sleep(player.Delay);
                     continue;
                 }
-                if (pending!=color)
+                string label=style==null || (aura!=null && color<0) ? "Unsupported or unavailable source" :
+                    style+(color<0 ? "" : " "+Rgb(color));
+                if (pending!=label)
                 {
-                    pending=color;
-                    last=-1;
+                    pending=label;
+                    last=null;
                     retry=DateTime.MinValue;
-                    Console.WriteLine(color<0 ? "Waiting for a readable static color." : "Source "+Rgb(color));
+                    Console.WriteLine("Source "+label);
                 }
-                else if (color>=0 && color!=last && DateTime.UtcNow>=retry)
+                else if (style!=null && (aura==null || color>=0) && label!=last && DateTime.UtcNow>=retry)
                 {
-                    if (write(color)) { last=color; Console.WriteLine("Sent "+Rgb(color)); }
+                    failed=!(aura!=null ? aura.SetAll(color) : msi.Visit(target,color,style));
+                    if (!failed) { last=label; Console.WriteLine("Sent "+label); }
                     else retry=DateTime.UtcNow.AddSeconds(10);
                 }
                 Thread.Sleep(500);
             }
-            return 0;
+            return failed ? 1 : 0;
         }
 
         static int Main(string[] args)
         {
+            string mode=args.Length>0 ? args[0] : "";
+            bool reverse=mode=="gpu" || mode=="all" || mode=="list-msi" ||
+                Regex.IsMatch(mode,@"^type:[A-Za-z0-9_ -]+$");
+            if(mode.StartsWith("type:") && !reverse) return 2;
+            if(mode=="read-aura")return Run(new[]{mode});
+            if(mode=="type:MSI_MB")
+                foreach(var previous in Process.GetProcessesByName("MSI_ASUS_RGB_Bridge"))
+                    previous.WaitForExit(2000);
+            if(Process.GetProcessesByName("MSI_ASUS_RGB_Bridge").Length>0)
+            {
+                Console.WriteLine("Quit the running MSI bridge with Q before switching controllers.");
+                return 1;
+            }
+            if(reverse)
+            {
+                if(!MysticDevices.CheckLibrary())
+                {
+                    if(!Console.IsInputRedirected && mode=="type:MSI_MB") Console.ReadLine();
+                    return 1;
+                }
+                if(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
+                {
+                    Console.WriteLine("MSI device access requires administrator approval. Quit in the new window.");
+                    try
+                    {
+                        var start=new ProcessStartInfo(typeof(CrossBrand).Assembly.Location,"\""+mode+"\" --approved")
+                            {UseShellExecute=true,Verb="runas",WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory};
+                        using(var child=Process.Start(start)){child.WaitForExit();return child.ExitCode;}
+                    }
+                    catch(System.ComponentModel.Win32Exception ex){Console.WriteLine(ex.Message);return 1;}
+                }
+            }
             bool created;
             using (var instance = new Mutex(false, @"Local\MSI_ASUS_RGB_CrossBrand",out created))
             {
-                if (args.Length==1 && args[0]=="read-aura") return Run(args);
-                if (!created || System.Diagnostics.Process.GetProcessesByName("MSI_ASUS_RGB_Bridge").Length>0)
+                if (!created)
                 {
                     Console.WriteLine("Quit the running bridge with Q before switching controllers.");
                     return 1;
                 }
-                return Run(args);
+                int result=Run(new[]{mode});
+                if(args.Length>1 && args[1]=="--approved" && (mode=="list-msi" || result!=0))
+                {
+                    Console.WriteLine("Press Enter to close.");
+                    Console.ReadLine();
+                }
+                return result;
             }
         }
 
@@ -135,32 +220,28 @@ namespace MSI_ASUS_RGB_Bridge
             {
                 if (mode=="msi-to-aura")
                 {
-                    Console.WriteLine("MSI Center Rainbow / Steady -> all Aura RGB devices. Discovery can take one minute.");
+                    Console.WriteLine("MSI Center effects -> all Aura RGB devices. Discovery can take one minute.");
                     using (var aura=new AsusAuraCOMController())
                     {
                         if (!aura.IsConnected) return 1;
-                        return Mirror(null,aura.SetAll,aura);
+                        return Mirror(aura,null,null);
                     }
                 }
                 if (mode=="read-aura")
                 {
-                    int color=ReadAura();
-                    Console.WriteLine(color<0 ? "No supported static Aura color." : Rgb(color));
-                    return color<0 ? 1 : 0;
+                    int color;
+                    var source=ReadAura(out color);
+                    Console.WriteLine(source==null ? "No supported Aura effect." : source+(color<0 ? "" : " "+Rgb(color)));
+                    return source==null ? 1 : 0;
                 }
                 if (mode=="list-msi" || mode=="gpu" || mode=="all" || mode.StartsWith("type:"))
                 {
-                    Console.WriteLine("Armoury Crate Static -> Mystic Light target "+mode);
-                    if (mode!="list-msi" && !MsiMysticLight.SdkEnabled)
-                    {
-                        Console.WriteLine("Enable third-party control in MSI Center Mystic Light for MSI writes.");
-                        return 1;
-                    }
+                    Console.WriteLine("Armoury Crate -> Mystic Light target "+mode);
                     using (var msi=new MysticDevices())
                     {
                         if (!msi.Open()) return 1;
                         if (mode=="list-msi") return msi.Visit("",-1) ? 0 : 1;
-                        return Mirror(ReadAura,rgb=>msi.Visit(mode,rgb));
+                        return Mirror(null,msi,mode);
                     }
                 }
                 Console.WriteLine("Use msi-to-aura, gpu, all, type:ID, list-msi or read-aura.");

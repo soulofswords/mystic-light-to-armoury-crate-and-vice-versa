@@ -83,6 +83,29 @@ public class Regression {
         Check(setting("M01,MS-7C91_1,PCH,F,1,23,255,29,F,3,5")==0 && setting("M01,MS-7C91_1,PCH,T,8,23,255,29,F,3,5")==0,"disabled or steady exits rainbow");
         Check(frame(3) && gpu.Lights[0].Color==255,"full cycle repeats at top speed");
         Check((bool)rainbow.Invoke(controller,new object[]{true,0.0,1,2}) && ram.Lights[0].Color==102,"brightness scales all Aura targets");
+        Check(CrossBrand.IsGpu("MSI_VGA_1") && CrossBrand.IsGpu("MSI_GPU") && !CrossBrand.IsGpu("MSI_MB"),"MSI device identifiers");
+        var parseAura=cross.GetMethod("SourceStyle");
+        Func<string,string> source=key=>parseAura==null ? null : (string)parseAura.Invoke(null,new object[]{script.Replace("StaticSingleEff0",key)});
+        Check(source("StaticSingleEff0")=="NoAnimation","MSI constant light style");
+        Check(source("BreathSingleEff0")=="Breathing","Aura breathing");
+        Check(source("RainbowSingleEff0")=="Rainbow","Aura rainbow");
+        Check(source("ColorCycleSingleEff0")=="ColorShift","Aura cycle");
+        Check(source("StrobingSingleEff0")=="Flashing","Aura strobe");
+        var anim=typeof(MsiMysticLight).GetMethod("AnimationStyle");
+        Func<int,string> effect=id=>anim==null ? null : (string)anim.Invoke(null,new object[]{"M01,MS-7C91_1,PCH,T,"+id+",23,255,29,F,3,5"});
+        Check(effect(4)=="Breathing" && effect(5)=="Flashing" && effect(7)=="Steady","MSI style selection");
+        Check(MysticDevices.SelectStyle("NoAnimation",new[]{"Rainbow","NoAnimation"})=="NoAnimation","use native steady name");
+        Check(MysticDevices.SelectStyle("ColorShift",new[]{"Rainbow"})=="Rainbow","color cycle fallback");
+        Check(MysticDevices.SelectStyle("Breathing",new[]{"Off"})==null,"avoid unrelated effects");
+        var draw=type.GetMethod("RenderEffect");
+        Func<double,bool> breathe=t=>draw!=null && (bool)draw.Invoke(controller,new object[]{false,t,3,5,"Breathing",0x3366ff});
+        Check(breathe(0) && gpu.Lights[0].Color==0xff6633 && breathe(1.5) && gpu.Lights[0].Color==0,"breathing fades the selected color");
+        int calls=0;
+        Check(MysticDevices.WriteWithRetry(()=>++calls==1 ? -101 : 0)==0 && calls==2,"retry a transient MSI rejection");
+        calls=0;
+        Check(MysticDevices.WriteWithRetry(()=>{calls++;return -2;})==-2 && calls==1,"do not repeat a full SDK timeout");
+        Check(AsusAuraCOMController.Pixel("Meteor",0,0,4,0xffffff,5)!=AsusAuraCOMController.Pixel("Meteor",0,1,4,0xffffff,5),"meteor tail");
+        Check(AsusAuraCOMController.Pixel("Flashing",0.75,0,1,0xffffff,5)==0,"flash dark phase");
         return failures;
     }
 }

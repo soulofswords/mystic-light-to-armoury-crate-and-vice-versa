@@ -45,6 +45,26 @@ namespace MSI_ASUS_RGB_Bridge
                 direction = AskDirection();
             }
 
+            if (direction==SyncDirection.AsusToMsi && oneShot==null)
+            {
+                StartReverse();
+                return;
+            }
+            bool created;
+            using (var session=new System.Threading.Mutex(false,@"Local\MSI_ASUS_RGB_CrossBrand",out created))
+            {
+                if(!created || System.Diagnostics.Process.GetProcessesByName("CrossBrand").Length>0)
+                {
+                    Console.WriteLine("Quit the running bridge before switching controllers.");
+                    Environment.ExitCode=1;
+                    return;
+                }
+                Run(args,direction,oneShot,rgb);
+            }
+        }
+
+        static void Run(string[] args, SyncDirection direction,string oneShot,int rgb)
+        {
             _coordinator = new SyncCoordinator();
             _coordinator.SetDirection(direction);
             string interval = OptionValue(args, "-i");
@@ -77,12 +97,27 @@ namespace MSI_ASUS_RGB_Bridge
             Console.WriteLine("Bridge stopped.");
         }
 
+        static void StartReverse()
+        {
+            string path=System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,@"..\CrossBrand\CrossBrand.exe"));
+            if (!System.IO.File.Exists(path))
+            {
+                Console.WriteLine("Build CrossBrand with build_cross.bat or extract the entire release ZIP.");
+                Environment.ExitCode=1;
+                return;
+            }
+            Console.WriteLine("Opening Armoury Crate -> MSI motherboard in a separate window.");
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path,"type:MSI_MB")
+                { UseShellExecute=true, WorkingDirectory=System.IO.Path.GetDirectoryName(path) });
+        }
+
         static SyncDirection AskDirection()
         {
             Console.WriteLine("Choose a mode:");
             Console.WriteLine();
             Console.WriteLine("  1  MSI -> ASUS   board is the source, GPU follows it");
-            Console.WriteLine("  2  ASUS -> MSI   GPU is the source, board follows it");
+            Console.WriteLine("  2  ASUS -> MSI   Aura Sync effects control the MSI board");
             Console.WriteLine("  3  MSI only      board only, GPU left alone");
             Console.WriteLine("  4  ASUS only     GPU only, board left alone");
             Console.WriteLine();
@@ -122,6 +157,12 @@ namespace MSI_ASUS_RGB_Bridge
                         case "3":
                         case "4":
                             TryParseDirection(cmd, out direction);
+                            if(direction==SyncDirection.AsusToMsi)
+                            {
+                                _coordinator.Dispose();
+                                StartReverse();
+                                return;
+                            }
                             _coordinator.SetDirection(direction);
                             break;
 

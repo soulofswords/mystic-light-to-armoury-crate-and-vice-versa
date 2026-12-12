@@ -117,27 +117,54 @@ namespace MSI_ASUS_RGB_Bridge
             return -1;
         }
 
-        // Verified on MAG B550 Tomahawk Max WiFi. Other boards can assign style 1 differently.
-        // Return speed * 10 + brightness, or 0 when Rainbow is inactive.
-        public static int RainbowSettings(string data)
+        // MS-7C91 SettingData follows the SDK's advertised style order.
+        private static readonly string[] BoardStyles = {
+            "Off","Rainbow","Meteor","Stack","Breathing","Flashing","Double flashing",
+            "Steady","Lightning","CPU temperature","Random","Music","Music","Music",
+            "Music","Music","Color ring","Planetary","Double meteor","Energy"
+        };
+
+        public static string AnimationStyle(string data)
         {
-            foreach (string record in (data ?? "").Split('|'))
-            {
-                var f = record.Split(',');
-                int speed, brightness;
-                if (f.Length >= 11 && f[1].StartsWith("MS-7C91_") && f[2]=="PCH" &&
-                    f[3]=="T" && f[4]=="1" && int.TryParse(f[9],out speed) &&
-                    int.TryParse(f[10],out brightness) && speed>=1 && speed<=3 &&
-                    brightness>=0 && brightness<=5) return speed*10+brightness;
-            }
-            return 0;
+            int speed, brightness;
+            return ParseEffect(data,out speed,out brightness);
         }
 
-        public int RainbowMode { get; private set; }
+        internal static string ParseEffect(string data,out int speed,out int brightness)
+        {
+            speed=3;
+            brightness=5;
+            foreach(string record in (data ?? "").Split('|'))
+            {
+                string[] f=record.Split(',');
+                if(f.Length<11 || f[2]!="PCH" || !f[1].StartsWith("MS-7C91_")) continue;
+                if(f[3]=="F") return "Off";
+                int index,rate,level;
+                if(f[3]!="T" || !int.TryParse(f[4],out index) || index<0 ||
+                   !int.TryParse(f[9],out rate) || !int.TryParse(f[10],out level)) return "Steady";
+                speed=Math.Max(1,Math.Min(3,rate));
+                brightness=Math.Max(0,Math.Min(5,level));
+                if(index==27) return "Rainbow flashing";
+                if(index==28) return "Rainbow double flashing";
+                if(index==29) return "Steady";
+                return index<BoardStyles.Length ? BoardStyles[index] : "Unsupported";
+            }
+            return "Steady";
+        }
 
+        public static int RainbowSettings(string data)
+        {
+            int speed, brightness;
+            return ParseEffect(data,out speed,out brightness)=="Rainbow" ? speed*10+brightness : 0;
+        }
+
+        internal string Style = "Steady";
+        internal int Speed=3, Brightness=5;
         public virtual int Read()
         {
-            RainbowMode=0;
+            Style="Steady";
+            Speed=3;
+            Brightness=5;
             try
             {
                 using (var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
@@ -146,7 +173,7 @@ namespace MSI_ASUS_RGB_Bridge
                     string data = key?.GetValue("SettingData") as string;
                     if (data != null)
                     {
-                        RainbowMode=RainbowSettings(data);
+                        Style=ParseEffect(data,out Speed,out Brightness);
                         int current = ParseBoard(data);
                         if (current >= 0) return current;
                     }
