@@ -32,18 +32,17 @@ namespace MSI_ASUS_RGB_Bridge
                     frames=0;
                     clock.Restart();
                     Console.WriteLine("MSI {0} | speed {1}/3 | brightness {2}/5",Style,speed,brightness);
-                    if(!Active) aura.ResetAnimation();
                     if(Style=="Unsupported" || Style=="Music" || Style=="CPU temperature")
                         Console.WriteLine("No live signal for this effect. Holding the saved color.");
                 }
                 if(!Active) color=AsusAuraCOMController.Dim(color,brightness/5.0);
-                nextRead = clock.ElapsedMilliseconds + 400;
+                nextRead = clock.ElapsedMilliseconds + 25;
             }
             if (!Active) return false;
             if(Style=="Unsupported" || Style=="Music" || Style=="CPU temperature")
             {
                 if(frames==0 && aura.RenderEffect(all,0,speed,brightness,"Steady",rgb)) frames++;
-                Delay=500;
+                Delay=40;
                 return true;
             }
             long start = clock.ElapsedMilliseconds;
@@ -52,7 +51,7 @@ namespace MSI_ASUS_RGB_Bridge
                 Delay = 1500;
                 return true;
             }
-            if (++frames == 1) { clock.Restart(); nextRead=400; }
+            if (++frames == 1) { clock.Restart(); nextRead=25; }
             if (frames == 90) Console.WriteLine(Style+" running. 90 frames applied.");
             Delay = Math.Max(1,33-(int)(clock.ElapsedMilliseconds-start));
             return true;
@@ -87,13 +86,17 @@ namespace MSI_ASUS_RGB_Bridge
 
         public bool IsConnected { get { return _sdk != null; } }
 
+        private List<object> cached;
+        private bool cachedAll;
         private List<object> Devices(bool all = false)
         {
+            if(_controlTaken && cached!=null && cachedAll==all) return cached;
             var devices = new List<object>();
             try
             {
                 foreach (object device in (System.Collections.IEnumerable)_sdk.Enumerate(all ? 0u : GraphicsCard))
                     if (all || (uint)((dynamic)device).Type == GraphicsCard) devices.Add(device);
+                if(_controlTaken && devices.Count>0) { cached=devices; cachedAll=all; }
             }
             catch (Exception ex)
             {
@@ -142,7 +145,7 @@ namespace MSI_ASUS_RGB_Bridge
         private List<Strip> strips;
         private bool allTargets;
 
-        public void ResetAnimation() { strips = null; }
+        public void ResetAnimation() { strips = null; cached = null; }
 
         private void TakeControl()
         {
@@ -260,7 +263,7 @@ namespace MSI_ASUS_RGB_Bridge
             {
                 // SwitchMode hands lighting control to us and away from Armoury Crate;
                 // setting Light.Color alone does nothing until the device is applied.
-                ResetAnimation();
+                strips=null;
                 TakeControl();
                 int applied = 0;
                 bool failed = false;
@@ -286,6 +289,7 @@ namespace MSI_ASUS_RGB_Bridge
                         Log("Aura device failed: " + ex.Message);
                     }
                 }
+                if (failed || applied==0) ResetAnimation();
                 if (applied == 0) Log("ASUS: no writable zones found.");
                 return applied > 0 && !failed;
             }

@@ -73,6 +73,60 @@ namespace MSI_ASUS_RGB_Bridge
             return write();
         }
 
+        [DllImport(Lib, CallingConvention=CallingConvention.Cdecl)]
+        static extern int MLAPI_GetLedName([MarshalAs(UnmanagedType.BStr)] string type,
+            [MarshalAs(UnmanagedType.SafeArray,SafeArraySubType=VarEnum.VT_BSTR)] out string[] names);
+        [DllImport(Lib, CallingConvention=CallingConvention.Cdecl)]
+        static extern int MLAPI_SetLedColorsSync([MarshalAs(UnmanagedType.BStr)] string type,
+            [MarshalAs(UnmanagedType.SafeArray,SafeArraySubType=VarEnum.VT_BSTR)] ref string[] names,
+            int[] r,int[] g,int[] b);
+
+        const string Board="MSI_MB", Direct="Direct All Sync";
+        string[] leds;
+        int[] red,green,blue;
+        public bool Streaming { get; private set; }
+
+        public static bool CanStream(string type,string style,bool supported)
+        {
+            return supported && type==Board && (style=="Breathing" || style=="Rainbow" ||
+                style=="NoAnimation" || style=="Off" || style=="ColorShift");
+        }
+
+        public void Prepare(string target)
+        {
+            leds=null;
+            string[] types,counts,styles,names;
+            string name;
+            if(!CrossBrand.Matches(target,Board) || MLAPI_GetDeviceInfo(out types,out counts)!=0 ||
+                types==null || Array.IndexOf(types,Board)<0 ||
+                Array.FindAll(types,t=>CrossBrand.Matches(target,t)).Length!=1) return;
+            if(MLAPI_GetLedInfo(Board,0,out name,out styles)!=0 || SelectStyle(Direct,styles)==null ||
+                MLAPI_GetLedName(Board,out names)!=0 || names==null || names.Length==0) return;
+            leds=names;
+            red=new int[names.Length];
+            green=new int[names.Length];
+            blue=new int[names.Length];
+        }
+
+        public bool Frame(string style,int rgb,double phase)
+        {
+            if(!CanStream(Board,style,leds!=null)) return false;
+            if(!Streaming && MLAPI_SetLedStyle(Board,0,Direct)!=0) { leds=null; return false; }
+            Streaming=true;
+            for(int i=0;i<leds.Length;i++)
+            {
+                int value=style=="NoAnimation" ? rgb : AsusAuraCOMController.Pixel(style,phase,
+                    style=="Rainbow" ? i : 0,leds.Length,rgb,5);
+                red[i]=value>>16;
+                green[i]=(value>>8)&255;
+                blue[i]=value&255;
+            }
+            if(MLAPI_SetLedColorsSync(Board,ref leds,red,green,blue)==0) return true;
+            Console.WriteLine("Batch write failed. Switching to native effects.");
+            leds=null;
+            return false;
+        }
+
         bool ready;
         public bool Open()
         {
@@ -84,6 +138,7 @@ namespace MSI_ASUS_RGB_Bridge
 
         public bool Visit(string target, int rgb, string requested = "NoAnimation")
         {
+            Streaming=false;
             string[] types, counts;
             int code = MLAPI_GetDeviceInfo(out types, out counts);
             if (code != 0 || types == null || counts == null || types.Length != counts.Length)

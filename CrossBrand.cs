@@ -84,17 +84,31 @@ namespace MSI_ASUS_RGB_Bridge
             return style;
         }
 
-        static string ReadAura(out int rgb)
+        public static double ReadFrequency(string xml)
         {
+            var doc=new XmlDocument { XmlResolver=null };
+            doc.LoadXml(xml);
+            double hz;
+            return double.TryParse(doc.SelectSingleNode("/root/effectList/effect/waveList/wave/freq")?.InnerText,
+                NumberStyles.Float,CultureInfo.InvariantCulture,out hz) && hz>0 && hz<=5 ? hz : 1.0/3;
+        }
+
+        static readonly string Profile=Path.Combine(AuraFolder,"LastProfile.xml");
+        static readonly string Script=Path.Combine(AuraFolder,"script","LastScript.xml");
+
+        static string ReadAura(out int rgb,out double hz)
+        {
+            hz=0;
             rgb=-1;
             try
             {
                 var doc=new XmlDocument { XmlResolver=null };
-                doc.Load(Path.Combine(AuraFolder,"LastProfile.xml"));
+                doc.Load(Profile);
                 var group=doc.SelectSingleNode("/root/device[@key='Group']");
                 if(group?.SelectSingleNode("isenabled")?.InnerText=="0" &&
                     group.SelectSingleNode("scene[@key='S0']/mode/@key")?.Value=="1")return "Off";
-                string xml=File.ReadAllText(Path.Combine(AuraFolder,"script","LastScript.xml"));
+                string xml=File.ReadAllText(Script);
+                hz=ReadFrequency(xml);
                 string style=SourceStyle(xml);
                 if(style=="NoAnimation" || style=="Breathing" || style=="Flashing")
                 {
@@ -118,7 +132,13 @@ namespace MSI_ASUS_RGB_Bridge
             var player = new EffectPlayer();
             var board = new MsiMysticLight();
             Console.WriteLine("Keep this window open. Press Q to quit or R to rescan.");
-            string last=null, pending=null;
+            string last=null, pending=null, source=null, streamed=null;
+            int saved=-1, streamedColor=-1;
+            double hz=0;
+            DateTime profileTime=DateTime.MinValue, scriptTime=DateTime.MinValue;
+            var phase=new Stopwatch();
+            var started=DateTime.UtcNow;
+            msi?.Prepare(target);
             bool failed=false;
             DateTime retry=DateTime.MinValue;
             if (Console.IsInputRedirected)
@@ -129,11 +149,27 @@ namespace MSI_ASUS_RGB_Bridge
                 {
                     var key=Console.ReadKey(true).Key;
                     if (key==ConsoleKey.Q) break;
-                    if (key==ConsoleKey.R) { aura?.ResetAnimation(); last=null; retry=DateTime.MinValue; }
+                    if (key==ConsoleKey.R) { aura?.ResetAnimation(); msi?.Prepare(target); last=null; retry=DateTime.MinValue; }
                 }
+                var tick=Stopwatch.StartNew();
                 int color;
                 string style="NoAnimation";
-                if (aura==null) style=ReadAura(out color);
+                if (aura==null)
+                {
+                    var p=File.GetLastWriteTimeUtc(Profile);
+                    var t=File.GetLastWriteTimeUtc(Script);
+                    if(source==null || p!=profileTime || t!=scriptTime)
+                    {
+                        double rate;
+                        source=ReadAura(out saved,out rate);
+                        if(rate!=hz) last=null;
+                        hz=rate;
+                        profileTime=p;
+                        scriptTime=t;
+                    }
+                    style=source;
+                    color=saved;
+                }
                 else if (player.Tick(board,aura,true,out color))
                 {
                     last=pending=null;
@@ -149,14 +185,37 @@ namespace MSI_ASUS_RGB_Bridge
                     retry=DateTime.MinValue;
                     Console.WriteLine("Source "+label);
                 }
-                else if (style!=null && (aura==null || color>=0) && label!=last && DateTime.UtcNow>=retry)
+                bool changed=label!=last;
+                bool animate=msi!=null && msi.Streaming && style!="NoAnimation" && style!="Off";
+                if (style!=null && (aura==null || color>=0) && (changed || animate) && DateTime.UtcNow>=retry)
                 {
-                    failed=!(aura!=null ? aura.SetAll(color) : msi.Visit(target,color,style));
-                    if (!failed) { last=label; Console.WriteLine("Sent "+label); }
+                    if(changed) phase.Restart();
+                    if(aura!=null) failed=!aura.SetAll(color);
+                    else if(msi.Frame(style,color,phase.Elapsed.TotalSeconds*hz))
+                    {
+                        streamed=style;
+                        streamedColor=color;
+                        failed=false;
+                    }
+                    else failed=!msi.Visit(target,color,style);
+                    if (!failed)
+                    {
+                        last=label;
+                        if(changed)
+                        {
+                            Console.WriteLine("Sent {0} in {1} ms",label,tick.ElapsedMilliseconds);
+                            if(msi!=null && msi.Streaming && (profileTime>=started || scriptTime>=started))
+                                Console.WriteLine("Batch accepted {0:F0} ms after settings write",
+                                    (DateTime.UtcNow-(profileTime>scriptTime ? profileTime : scriptTime)).TotalMilliseconds);
+                        }
+                    }
                     else retry=DateTime.UtcNow.AddSeconds(10);
                 }
-                Thread.Sleep(500);
+                Thread.Sleep(Math.Max(1,33-(int)tick.ElapsedMilliseconds));
             }
+            // Leave a native effect running instead of freezing on the final frame.
+            if(msi!=null && msi.Streaming && streamed!=null)
+                failed=!msi.Visit(target,streamedColor,streamed) || failed;
             return failed ? 1 : 0;
         }
 
@@ -230,7 +289,8 @@ namespace MSI_ASUS_RGB_Bridge
                 if (mode=="read-aura")
                 {
                     int color;
-                    var source=ReadAura(out color);
+                    double hz;
+                    var source=ReadAura(out color,out hz);
                     Console.WriteLine(source==null ? "No supported Aura effect." : source+(color<0 ? "" : " "+Rgb(color)));
                     return source==null ? 1 : 0;
                 }

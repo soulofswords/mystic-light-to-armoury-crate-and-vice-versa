@@ -24,7 +24,7 @@ namespace MSI_ASUS_RGB_Bridge
         private int _color = -1;
 
         public SyncDirection Direction { get; private set; } = SyncDirection.MsiToAsus;
-        public int PollIntervalMs { get; set; } = 500;
+        public int PollIntervalMs { get; set; } = 40;
 
         public bool Initialize()
         {

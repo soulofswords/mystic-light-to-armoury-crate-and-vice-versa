@@ -16,7 +16,8 @@ public class Regression {
     }
     public class Sdk {
         public Device[] Devices = {};
-        public Device[] Enumerate(uint type){return Devices;}
+        public int Scans;
+        public Device[] Enumerate(uint type){Scans++;return Devices;}
         public void SwitchMode(){}
         public void ReleaseControl(uint type){}
     }
@@ -62,6 +63,7 @@ public class Regression {
         Func<int,bool> send = rgb => all!=null && (bool)all.Invoke(controller,new object[]{rgb});
         Check(send(0x12ab34) && gpu.Lights[0].Color==0x34ab12 && ram.Lights[0].Color==0x34ab12,"all Aura devices");
         sdk.Devices=new[]{new Device{Lights=null},ram};
+        controller.ResetAnimation();
         Check(!send(0x445566) && ram.Lights[0].Color==0x665544,"isolate broken device and report partial write");
         var cross=type.Assembly.GetType("MSI_ASUS_RGB_Bridge.CrossBrand");
         var matches=cross?.GetMethod("IsGpu");
@@ -106,6 +108,23 @@ public class Regression {
         Check(MysticDevices.WriteWithRetry(()=>{calls++;return -2;})==-2 && calls==1,"do not repeat a full SDK timeout");
         Check(AsusAuraCOMController.Pixel("Meteor",0,0,4,0xffffff,5)!=AsusAuraCOMController.Pixel("Meteor",0,1,4,0xffffff,5),"meteor tail");
         Check(AsusAuraCOMController.Pixel("Flashing",0.75,0,1,0xffffff,5)==0,"flash dark phase");
+        var moving=new SteadyBoard { Style="Rainbow" };
+        var player=new EffectPlayer();
+        int color;
+        player.Tick(moving,controller,false,out color);
+        moving.Style="Breathing";
+        System.Threading.Thread.Sleep(65);
+        player.Tick(moving,controller,false,out color);
+        Check(player.Style=="Breathing","animated source changes noticed within 65 ms");
+        int scans=sdk.Scans;
+        Check(controller.Set(0) && frame(0) && sdk.Scans==scans,"reuse GPU discovery across steady and animation");
+        var wave=cross.GetMethod("ReadFrequency");
+        var breath=script.Replace("Static","Breath").Replace("<initColor>","<waveList><wave><freq>0.75</freq></wave></waveList><initColor>");
+        Check(wave!=null && (double)wave.Invoke(null,new object[]{breath})==0.75,"read Aura breathing frequency");
+        var batch=typeof(MysticDevices).GetMethod("CanStream");
+        Check(batch!=null && (bool)batch.Invoke(null,new object[]{"MSI_MB","Breathing",true}) &&
+            !(bool)batch.Invoke(null,new object[]{"MSI_GPU","Breathing",true}) &&
+            !(bool)batch.Invoke(null,new object[]{"MSI_MB","Breathing",false}),"batch only on capable motherboards");
         return failures;
     }
 }

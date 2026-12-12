@@ -70,7 +70,7 @@ namespace MSI_ASUS_RGB_Bridge
             string interval = OptionValue(args, "-i");
             int pollMs;
             if (interval != null && int.TryParse(interval, out pollMs))
-                _coordinator.PollIntervalMs = Math.Max(100, pollMs);
+                _coordinator.PollIntervalMs = Math.Max(16, pollMs);
 
             if (oneShot != null)
             {
@@ -276,7 +276,7 @@ namespace MSI_ASUS_RGB_Bridge
             Console.WriteLine();
             Console.WriteLine("Options:");
             Console.WriteLine("  -d <1|2|3|4>     1 MSI->ASUS, 2 ASUS->MSI, 3 MSI only, 4 ASUS only (default: ask)");
-            Console.WriteLine("  -i <ms>          poll interval in ms (default 500)");
+            Console.WriteLine("  -i <ms>          poll interval in ms (default 40)");
             Console.WriteLine("  --setrgb <hex>   send one colour and exit, e.g. --setrgb FF0000");
             Console.WriteLine("  --test-msi       report MSI RouterAPI / SDK state and exit");
             Console.WriteLine("  -h, --help       this help");
