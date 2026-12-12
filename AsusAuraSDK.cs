@@ -14,6 +14,7 @@ namespace MSI_ASUS_RGB_Bridge
         private long nextRead;
         private int frames;
         public bool Active { get { return Style != "Steady" && Style != "Off"; } }
+        public bool HasOutput { get { return frames>0 && Delay!=1500; } }
         public int Delay { get; private set; }
 
         public bool Tick(MsiMysticLight msi, AsusAuraCOMController aura, bool all, out int color)

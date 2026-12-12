@@ -127,7 +127,7 @@ namespace MSI_ASUS_RGB_Bridge
             return string.Format("RGB({0}, {1}, {2})",n>>16,(n>>8)&255,n&255);
         }
 
-        static int Mirror(AsusAuraCOMController aura, MysticDevices msi, string target)
+        static int Mirror(AsusAuraCOMController aura, MysticDevices msi, string target, Func<bool> done, Action<bool> report)
         {
             var player = new EffectPlayer();
             var board = new MsiMysticLight();
@@ -141,11 +141,11 @@ namespace MSI_ASUS_RGB_Bridge
             msi?.Prepare(target);
             bool failed=false;
             DateTime retry=DateTime.MinValue;
-            if (Console.IsInputRedirected)
+            if (done==null && Console.IsInputRedirected)
                 new Thread(()=>{ Console.ReadLine(); stop=true; }) { IsBackground=true }.Start();
-            while (!stop)
+            while (!stop && (done==null || !done()))
             {
-                if (!Console.IsInputRedirected && Console.KeyAvailable)
+                if (done==null && !Console.IsInputRedirected && Console.KeyAvailable)
                 {
                     var key=Console.ReadKey(true).Key;
                     if (key==ConsoleKey.Q) break;
@@ -170,8 +170,9 @@ namespace MSI_ASUS_RGB_Bridge
                     style=source;
                     color=saved;
                 }
-                else if (player.Tick(board,aura,true,out color))
+                else if (player.Tick(board,aura,target!="msi-to-gpu",out color))
                 {
+                    report?.Invoke(player.HasOutput);
                     last=pending=null;
                     Thread.Sleep(player.Delay);
                     continue;
@@ -183,6 +184,7 @@ namespace MSI_ASUS_RGB_Bridge
                     pending=label;
                     last=null;
                     retry=DateTime.MinValue;
+                    if(label=="Unsupported or unavailable source") report?.Invoke(false);
                     Console.WriteLine("Source "+label);
                 }
                 bool changed=label!=last;
@@ -190,7 +192,7 @@ namespace MSI_ASUS_RGB_Bridge
                 if (style!=null && (aura==null || color>=0) && (changed || animate) && DateTime.UtcNow>=retry)
                 {
                     if(changed) phase.Restart();
-                    if(aura!=null) failed=!aura.SetAll(color);
+                    if(aura!=null) failed=!(target=="msi-to-gpu" ? aura.Set(color) : aura.SetAll(color));
                     else if(msi.Frame(style,color,phase.Elapsed.TotalSeconds*hz))
                     {
                         streamed=style;
@@ -198,6 +200,7 @@ namespace MSI_ASUS_RGB_Bridge
                         failed=false;
                     }
                     else failed=!msi.Visit(target,color,style);
+                    if(changed || failed) report?.Invoke(!failed);
                     if (!failed)
                     {
                         last=label;
@@ -271,19 +274,19 @@ namespace MSI_ASUS_RGB_Bridge
             }
         }
 
-        static int Run(string[] args)
+        internal static int Run(string[] args,Func<bool> done=null,Action<bool> report=null)
         {
-            Console.CancelKeyPress+=(s,e)=>{e.Cancel=true;stop=true;};
+            if(done==null) Console.CancelKeyPress+=(s,e)=>{e.Cancel=true;stop=true;};
             string mode=args.Length==1 ? args[0] : "";
             try
             {
-                if (mode=="msi-to-aura")
+                if (mode=="msi-to-aura" || mode=="msi-to-gpu")
                 {
                     Console.WriteLine("MSI Center effects -> all Aura RGB devices. Discovery can take one minute.");
                     using (var aura=new AsusAuraCOMController())
                     {
                         if (!aura.IsConnected) return 1;
-                        return Mirror(aura,null,null);
+                        return Mirror(aura,null,mode,done,report);
                     }
                 }
                 if (mode=="read-aura")
@@ -301,7 +304,7 @@ namespace MSI_ASUS_RGB_Bridge
                     {
                         if (!msi.Open()) return 1;
                         if (mode=="list-msi") return msi.Visit("",-1) ? 0 : 1;
-                        return Mirror(null,msi,mode);
+                        return Mirror(null,msi,mode,done,report);
                     }
                 }
                 Console.WriteLine("Use msi-to-aura, gpu, all, type:ID, list-msi or read-aura.");

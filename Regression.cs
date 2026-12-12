@@ -125,6 +125,18 @@ public class Regression {
         Check(batch!=null && (bool)batch.Invoke(null,new object[]{"MSI_MB","Breathing",true}) &&
             !(bool)batch.Invoke(null,new object[]{"MSI_GPU","Breathing",true}) &&
             !(bool)batch.Invoke(null,new object[]{"MSI_MB","Breathing",false}),"batch only on capable motherboards");
+        Check(Tray.ModeIndex(null)==0 && Tray.ModeIndex("bad")==0 && Tray.ModeIndex("all")==4,"tray defaults to GPU and validates saved mode");
+        string testKey=@"Software\MysticAuraTest_"+Guid.NewGuid().ToString("N");
+        using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(testKey))
+        {
+            string command="\"C:\\My Folder\\RGB Bridge.exe\" --signin";
+            Tray.SetStartup(key,"test",command,true);
+            Check(command.Equals(key.GetValue("test")),"startup command preserves quoted path");
+            key.SetValue("other","keep");
+            Tray.SetStartup(key,"test",command,false);
+            Check(key.GetValue("test")==null && "keep".Equals(key.GetValue("other")),"disable only bridge startup");
+        }
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(testKey);
         return failures;
     }
 }
