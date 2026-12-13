@@ -175,6 +175,16 @@ public class Regression {
             Check(blocked && System.IO.File.ReadAllText(dll)=="existing","preserve unrecognized SDK");
         }
         finally { System.IO.File.Delete(dll);dir.Delete(); }
+        Check(AuraSetup.Choose(true,true,false)==AuraSetup.Setup.Ready,"use existing Aura without network");
+        Check(AuraSetup.Choose(true,false,true)==AuraSetup.Setup.RepairSdk,"restore missing Aura SDK from cache");
+        Check(AuraSetup.Choose(true,false,false)==AuraSetup.Setup.AsusInstaller,"fetch ASUS installer without cache");
+        Check(AuraSetup.Choose(false,true,true)==AuraSetup.Setup.AsusInstaller,"SDK alone needs Lighting Service");
+        Check(AuraSetup.Choose(false,false,false)==AuraSetup.Setup.AsusInstaller,"fresh Aura setup");
+        AuraSetup.Ensure(AuraSetup.Setup.AsusInstaller,()=>true);
+        bool refusedAura=false;
+        try { AuraSetup.Extract(new byte[16],System.IO.Path.GetTempPath()); }
+        catch(System.IO.InvalidDataException){refusedAura=true;}
+        Check(refusedAura,"reject invalid ASUS archive");
         return failures;
     }
 }

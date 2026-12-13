@@ -6,7 +6,13 @@ Choose one app as the source. The bridge watches its saved lighting effect and d
 
 ## Setup
 
-Use Windows 10 or 11, .NET Framework 4.8, MSI Center with Mystic Light, and Armoury Crate with Aura Sync. Confirm each app recognizes its hardware. Download the ZIP above and choose **Extract All**. Keep the launchers and bin folder together. The bridge executables are unsigned.
+Use Windows 10 or 11, .NET Framework 4.8, MSI Center with Mystic Light, and ASUS Aura Sync. Confirm each app recognizes its hardware after setup. Download the ZIP above and choose **Extract All**. Keep the launchers and bin folder together. The bridge executables are unsigned.
+
+### ASUS Aura setup
+
+The bridge checks for the [ASUS Lighting Service and 32-bit Aura SDK](https://www.asus.com/microsite/aurareadydevportal/installation.html). If the SDK is missing and the verified ASUS SDK 3.08.01 installer is cached, approve the repair. Otherwise the bridge offers to download, verify and launch the official [Armoury Crate installer](https://www.asus.com/campaign/aura/us/download.php). Accept the Windows permission prompt and choose Armoury Crate with Aura Sync if ASUS asks. Device components, license terms and restarts are handled by ASUS. When setup finishes, the bridge checks both components again. Choose **Restart sync** after a reboot or if ASUS completes in a separate window.
+
+This revised v1.5.0 keeps the existing version number. If you installed the original v1.5.0, exit the tray app and extract the revised ZIP over the old folder once. The automatic updater only offers higher version numbers.
 
 ### Background sync and sign-in
 

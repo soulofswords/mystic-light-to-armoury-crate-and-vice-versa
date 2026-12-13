@@ -237,6 +237,7 @@ namespace MSI_ASUS_RGB_Bridge
                 Console.WriteLine("Quit the running MSI bridge with Q before switching controllers.");
                 return 1;
             }
+            if(mode=="msi-to-aura" && !AuraSetup.ConsoleSetup()) return 1;
             if(reverse)
             {
                 try

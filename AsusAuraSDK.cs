@@ -61,7 +61,7 @@ namespace MSI_ASUS_RGB_Bridge
 
     public class AsusAuraCOMController : IDisposable
     {
-        private const string AuraClsid = "05921124-5057-483E-A037-E9497B523590";
+        private const string AuraClsid = AuraSetup.Clsid;
 
         private const uint GraphicsCard = (uint)AuraDeviceType.GRAPHICS_CARD;
         // Verified using the installed SDK's Red, Green and Blue properties.

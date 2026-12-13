@@ -50,6 +50,7 @@ namespace MSI_ASUS_RGB_Bridge
                 StartReverse();
                 return;
             }
+            if(direction!=SyncDirection.MsiOnly && !AuraSetup.ConsoleSetup()) { Environment.ExitCode=1; return; }
             bool created;
             using (var session=new System.Threading.Mutex(false,@"Local\MSI_ASUS_RGB_CrossBrand",out created))
             {

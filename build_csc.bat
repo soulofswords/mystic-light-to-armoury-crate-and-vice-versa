@@ -19,6 +19,9 @@ REM Compile using Roslyn C# compiler
     /reference:System.Xml.dll ^
     /reference:System.Management.dll ^
     /reference:Microsoft.CSharp.dll ^
+    /reference:System.IO.Compression.dll ^
+    /reference:System.Net.Http.dll ^
+    AuraSetup.cs ^
     Program.cs ^
     BridgeEngine.cs ^
     AsusAuraSDK.cs ^

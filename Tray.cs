@@ -28,7 +28,8 @@ namespace MSI_ASUS_RGB_Bridge
         EventWaitHandle ready;
         Process worker;
         int selected;
-        bool quitting, switching, disposed;
+        volatile bool quitting;
+        bool switching, disposed;
         int attempts;
         DateTime retry=DateTime.MaxValue;
         static string Command { get { return "\""+Application.ExecutablePath+"\" --signin"; } }
@@ -217,41 +218,53 @@ namespace MSI_ASUS_RGB_Bridge
         {
             if(quitting || settingUp || package!=null) return;
             firstTick=false;
-            if(index>=2)
+            if(worker==null) selected=index;
+            string component="ASUS Aura";
+            settingUp=true;
+            for(int i=0;i<Modes.Length;i++) menu.Items[i+2].Enabled=false;
+            update.Enabled=false;
+            try
             {
-                settingUp=true;
-                for(int i=0;i<Modes.Length;i++) menu.Items[i+2].Enabled=false;
-                update.Enabled=false;
-                try
+                var plan=AuraSetup.Needed();
+                if(plan!=AuraSetup.Setup.Ready)
                 {
-                    if(!File.Exists(Path.Combine(folder,MsiSdk.Library)))
+                    if(!AuraSetup.Confirm(plan))
                     {
-                        State("Downloading MSI SDK…");
-                        Notify("Downloading the Mystic Light SDK directly from MSI.");
+                        if(worker==null) State("ASUS setup cancelled");
+                        return;
                     }
-                    await Task.Run(()=>MsiSdk.Ensure(folder));
+                    State("Setting up ASUS Aura…");
+                    await Task.Run(()=>AuraSetup.Ensure(plan,()=>quitting));
+                    if(quitting) return;
                 }
-                catch(Exception ex)
+                component="MSI SDK";
+                if(index>=2 && !File.Exists(Path.Combine(folder,MsiSdk.Library)))
                 {
-                    if(!quitting)
-                    {
-                        State("MSI SDK setup failed");
-                        MessageBox.Show("MSI SDK setup failed. "+ex.Message+
-                            "\nRetry by selecting the MSI target again.",Title);
-                    }
-                    return;
+                    State("Downloading MSI SDK…");
+                    Notify("Downloading the Mystic Light SDK directly from MSI.");
                 }
-                finally
-                {
-                    settingUp=false;
-                    if(!quitting)
-                    {
-                        for(int i=0;i<Modes.Length;i++) menu.Items[i+2].Enabled=true;
-                        update.Enabled=!busy;
-                    }
-                }
-                if(quitting) return;
+                if(index>=2) await Task.Run(()=>MsiSdk.Ensure(folder));
             }
+            catch(Exception ex)
+            {
+                if(!quitting)
+                {
+                    State(component+" setup failed");
+                    MessageBox.Show(component+" setup failed. "+ex.Message+
+                        "\nSelect the target again to retry.",Title);
+                }
+                return;
+            }
+            finally
+            {
+                settingUp=false;
+                if(!quitting)
+                {
+                    for(int i=0;i<Modes.Length;i++) menu.Items[i+2].Enabled=true;
+                    update.Enabled=!busy;
+                }
+            }
+            if(quitting) return;
             selected=index;
             for(int i=0;i<Modes.Length;i++) ((ToolStripMenuItem)menu.Items[i+2]).Checked=i==index;
             attempts=0;
