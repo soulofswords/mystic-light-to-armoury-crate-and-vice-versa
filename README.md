@@ -1,6 +1,6 @@
 # Mystic Light to Armoury Crate and Vice Versa
 
-[Download v1.3.0 for Windows](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/download/v1.3.0/Mystic-Light-Armoury-Crate-v1.3.0.zip) · [Release notes](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/tag/v1.3.0)
+[Download v1.4.0 for Windows](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/download/v1.4.0/Mystic-Light-Armoury-Crate-v1.4.0.zip) · [Release notes](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/tag/v1.4.0)
 
 Choose one app as the source. The bridge watches its saved lighting effect and drives compatible hardware from the other brand. It runs in the Windows notification area. This does not add hardware tiles or change the effect picker in the receiving app.
 
@@ -15,7 +15,15 @@ Use Windows 10 or 11, .NET Framework 4.8, MSI Center with Mystic Light, and Armo
 3. Check **Start at sign-in** to start automatically for your Windows account. The option defaults to off. Reverse sync still prompts for administrator approval. If Windows disables startup, check Startup apps in Windows Settings.
 4. Choose **Restart sync** after changing devices, or **Exit and release lights** to stop. Closing a terminal has no effect. Ending the bridge itself stops synchronization. Exit leaves the sign-in choice intact.
 
-Before moving or removing the folder, uncheck **Start at sign-in**, then exit. Re-enable it from the new folder after an upgrade. The sign-in option uses the current user's Run entry named MysticAuraBridge. No Windows service is installed.
+Before moving or removing the folder, uncheck **Start at sign-in**, then exit. Re-enable it if you move the app to a new folder. The sign-in option uses the current user's Run entry named MysticAuraBridge. No Windows service is installed.
+
+### Updating the bridge
+
+Starting with v1.4.0, the tray app checks the public GitHub repository for the latest stable release about 30 seconds after launch and daily while running. If the check fails, it retries in an hour. Right-click the rainbow ring and choose **Check for updates** to check immediately.
+
+When a newer release is available, choose **Update to v…**. This downloads the Windows ZIP, verifies its SHA-256 against GitHub’s release metadata, replaces the bridge files and restarts sync. Keep the folder writable. Your mode, sign-in preference and separately installed MSI SDK stay in place. Reverse sync may ask for administrator approval again. An interrupted download leaves the running version in place. If file replacement fails the bridge attempts to restore the old files.
+
+**Upgrading from v1.3.0 or earlier** requires one manual download because those versions have no updater. Exit the old tray app, extract the ZIP, copy the contents of its versioned folder over your existing bridge folder and open **RGB Bridge.exe**. Keep the original folder path to preserve sign-in startup.
 
 ### MSI Center controls ASUS lighting
 

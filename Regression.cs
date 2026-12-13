@@ -137,6 +137,21 @@ public class Regression {
             Check(key.GetValue("test")==null && "keep".Equals(key.GetValue("other")),"disable only bridge startup");
         }
         Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(testKey);
+        var current=new Version(1,4,0);
+        string release="{\"tag_name\":\"v1.10.0\",\"assets\":[{\"name\":\"Mystic-Light-Armoury-Crate-v1.10.0.zip\",\"size\":3,\"digest\":\"sha256:"+new string('a',64)+"\"}]}";
+        var newer=Updates.Parse(release,current);
+        Check(newer.Version==new Version(1,10,0),"compare numeric GitHub versions");
+        Check(Updates.Parse(release,newer.Version)==null && Updates.Parse(release,new Version(2,0,0))==null,"skip current and older releases");
+        foreach(var bad in new[]{release.Insert(1,"\"prerelease\":true,"),release.Insert(1,"\"draft\":true,"),
+            release.Replace("sha256:",""),release.Replace(".zip",".exe"),release.Replace("v1.10.0","v1.10.0-beta")})
+        {
+            bool refused=false;
+            try { Updates.Parse(bad,current); } catch(System.IO.InvalidDataException) {refused=true;}
+            Check(refused,"reject unsuitable release metadata");
+        }
+        bool corrupt=false;
+        try { newer.Verify(new byte[3]); } catch(System.IO.InvalidDataException) {corrupt=true;}
+        Check(corrupt,"reject corrupt ZIP before install");
         return failures;
     }
 }
