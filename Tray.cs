@@ -28,7 +28,7 @@ namespace MSI_ASUS_RGB_Bridge
         EventWaitHandle ready;
         Process worker;
         int selected;
-        bool quitting, switching;
+        bool quitting, switching, disposed;
         int attempts;
         DateTime retry;
         static string Command { get { return "\""+Application.ExecutablePath+"\" --signin"; } }
@@ -306,12 +306,14 @@ namespace MSI_ASUS_RGB_Bridge
 
         protected override void Dispose(bool disposing)
         {
-            if(disposing)
+            if(disposing && !disposed)
             {
+                disposed=true;
                 timer.Dispose();
                 icon.Visible=false;
-                icon.Icon.Dispose();
+                var image=icon.Icon;
                 icon.Dispose();
+                image?.Dispose();
                 menu.Dispose();
                 Cleanup();
             }

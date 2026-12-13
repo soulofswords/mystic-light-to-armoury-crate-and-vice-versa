@@ -1,6 +1,6 @@
 # Mystic Light to Armoury Crate and Vice Versa
 
-[Download v1.4.0 for Windows](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/download/v1.4.0/Mystic-Light-Armoury-Crate-v1.4.0.zip) · [Release notes](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/tag/v1.4.0)
+[Download v1.4.1 for Windows](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/download/v1.4.1/Mystic-Light-Armoury-Crate-v1.4.1.zip) · [Release notes](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/tag/v1.4.1)
 
 Choose one app as the source. The bridge watches its saved lighting effect and drives compatible hardware from the other brand. It runs in the Windows notification area. This does not add hardware tiles or change the effect picker in the receiving app.
 
