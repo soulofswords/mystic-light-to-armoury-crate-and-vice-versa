@@ -10,7 +10,7 @@ namespace MSI_ASUS_RGB_Bridge
     /// </summary>
     public static class BridgeEngine
     {
-        public static readonly string BridgeVersion = "1.4.1";
+        public static readonly string BridgeVersion = "1.5.0";
 
         // State tracking for bidirectional sync with conflict resolution
         public static DateTime LastAsusUpdate { get; set; } = DateTime.MinValue;

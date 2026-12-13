@@ -152,6 +152,29 @@ public class Regression {
         bool corrupt=false;
         try { newer.Verify(new byte[3]); } catch(System.IO.InvalidDataException) {corrupt=true;}
         Check(corrupt,"reject corrupt ZIP before install");
+        var dir=System.IO.Directory.CreateDirectory(System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid().ToString("N")));
+        string dll=System.IO.Path.Combine(dir.FullName,MsiSdk.Library);
+        try
+        {
+            foreach(string entry in new[]{"MysticLight_SDK_x64.dll",MsiSdk.Entry})
+            {
+                using(var zip=new System.IO.MemoryStream())
+                {
+                    using(var archive=new System.IO.Compression.ZipArchive(zip,System.IO.Compression.ZipArchiveMode.Create,true))
+                    using(var output=archive.CreateEntry(entry).Open()) output.Write(new byte[321848],0,321848);
+                    bool rejected=false;
+                    try {MsiSdk.Ensure(dir.FullName,()=>zip.ToArray());}
+                    catch(System.IO.InvalidDataException){rejected=true;}
+                    Check(rejected && dir.GetFiles().Length==0,"reject wrong or corrupt SDK "+entry);
+                }
+            }
+            System.IO.File.WriteAllText(dll,"existing");
+            bool blocked=false;
+            try {MsiSdk.Ensure(dir.FullName,()=>{throw new Exception("unexpected download");});}
+            catch(System.IO.InvalidDataException){blocked=true;}
+            Check(blocked && System.IO.File.ReadAllText(dll)=="existing","preserve unrecognized SDK");
+        }
+        finally { System.IO.File.Delete(dll);dir.Delete(); }
         return failures;
     }
 }

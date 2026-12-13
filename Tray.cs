@@ -30,7 +30,7 @@ namespace MSI_ASUS_RGB_Bridge
         int selected;
         bool quitting, switching, disposed;
         int attempts;
-        DateTime retry;
+        DateTime retry=DateTime.MaxValue;
         static string Command { get { return "\""+Application.ExecutablePath+"\" --signin"; } }
 
         internal static int ModeIndex(string mode) { return Math.Max(0,Array.IndexOf(Modes,mode)); }
@@ -90,7 +90,8 @@ namespace MSI_ASUS_RGB_Bridge
         DateTime nextCheck=DateTime.UtcNow.AddSeconds(30);
         Updates available;
         Dictionary<string,byte[]> package;
-        bool busy;
+        bool busy, settingUp;
+        bool firstTick=true;
 
         async void CheckUpdates(bool manual)
         {
@@ -122,14 +123,15 @@ namespace MSI_ASUS_RGB_Bridge
             finally
             {
                 busy=false;
-                check.Enabled=update.Enabled=true;
+                check.Enabled=true;
+                update.Enabled=!settingUp;
                 check.Text="Check for updates  (v"+Updates.Current+")";
             }
         }
 
         async void DownloadUpdate()
         {
-            if(busy || quitting || available==null) return;
+            if(busy || settingUp || quitting || available==null) return;
             busy=true;
             update.Enabled=check.Enabled=false;
             update.Text="Downloading v"+available.Version+"…";
@@ -209,17 +211,46 @@ namespace MSI_ASUS_RGB_Bridge
             timer.Start();
             if(arg=="--updated") Notify("Updated to v"+Updates.Current+". Reconnecting lights.");
             else if(arg!="--signin") Notify("Right-click this tray icon to change direction, enable sign-in startup or exit.");
-            Select(selected);
         }
 
-        void Select(int index)
+        async void Select(int index)
         {
-            if(quitting) return;
-            if(index>=2 && !File.Exists(Path.Combine(folder,"MysticLight_SDK.dll")))
+            if(quitting || settingUp || package!=null) return;
+            firstTick=false;
+            if(index>=2)
             {
-                Notify("Reverse sync needs MSI's x86 MysticLight_SDK.dll. See START HERE.txt.");
-                if(worker==null) State("MSI SDK missing");
-                return;
+                settingUp=true;
+                for(int i=0;i<Modes.Length;i++) menu.Items[i+2].Enabled=false;
+                update.Enabled=false;
+                try
+                {
+                    if(!File.Exists(Path.Combine(folder,MsiSdk.Library)))
+                    {
+                        State("Downloading MSI SDK…");
+                        Notify("Downloading the Mystic Light SDK directly from MSI.");
+                    }
+                    await Task.Run(()=>MsiSdk.Ensure(folder));
+                }
+                catch(Exception ex)
+                {
+                    if(!quitting)
+                    {
+                        State("MSI SDK setup failed");
+                        MessageBox.Show("MSI SDK setup failed. "+ex.Message+
+                            "\nRetry by selecting the MSI target again.",Title);
+                    }
+                    return;
+                }
+                finally
+                {
+                    settingUp=false;
+                    if(!quitting)
+                    {
+                        for(int i=0;i<Modes.Length;i++) menu.Items[i+2].Enabled=true;
+                        update.Enabled=!busy;
+                    }
+                }
+                if(quitting) return;
             }
             selected=index;
             for(int i=0;i<Modes.Length;i++) ((ToolStripMenuItem)menu.Items[i+2]).Checked=i==index;
@@ -275,10 +306,11 @@ namespace MSI_ASUS_RGB_Bridge
 
         void Poll()
         {
+            if(firstTick && !quitting) { Select(selected); return; }
             if(DateTime.UtcNow>=nextCheck && !busy && !quitting) CheckUpdates(false);
             if(worker==null)
             {
-                if(DateTime.UtcNow>=retry) { retry=DateTime.MaxValue; Launch(); }
+                if(!settingUp && DateTime.UtcNow>=retry) { retry=DateTime.MaxValue; Launch(); }
                 return;
             }
             if(!worker.HasExited)
@@ -300,7 +332,7 @@ namespace MSI_ASUS_RGB_Bridge
             }
             State("Sync stopped");
             Notify(code==3 ? "Quit the other bridge, then choose Restart sync." :
-                code==4 ? "Check the MSI x86 SDK version in START HERE.txt." :
+                code==4 ? "Restart sync to verify the MSI SDK." :
                 "Check vendor services and device access, then choose Restart sync.");
         }
 

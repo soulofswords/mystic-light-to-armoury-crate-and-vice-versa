@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 
 namespace MSI_ASUS_RGB_Bridge
@@ -8,7 +7,7 @@ namespace MSI_ASUS_RGB_Bridge
     // x86 Mystic Light SDK 1.0.0.08. Keep the SDK session on one thread.
     internal sealed class MysticDevices : IDisposable
     {
-        const string Lib = "MysticLight_SDK.dll";
+        const string Lib = MsiSdk.Library;
         [DllImport(Lib, CallingConvention=CallingConvention.Cdecl)]
         static extern int MLAPI_Initialize();
         [DllImport(Lib, CallingConvention=CallingConvention.Cdecl)]
@@ -32,15 +31,8 @@ namespace MSI_ASUS_RGB_Bridge
 
         public static bool CheckLibrary()
         {
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Lib);
-            if (File.Exists(path))
-            {
-                using (var sha = SHA256.Create())
-                using (var file = File.OpenRead(path))
-                    if (BitConverter.ToString(sha.ComputeHash(file)).Replace("-","") ==
-                        "E95D541746ED036B1D5BA3E37F401E69ABA498E2E1303002AD250CF19C51158F") return true;
-            }
-            Console.WriteLine("Install MSI's original x86 MysticLight_SDK.dll 1.0.0.8 in " + Path.GetDirectoryName(path));
+            if(MsiSdk.Valid(AppDomain.CurrentDomain.BaseDirectory)) return true;
+            Console.WriteLine("MSI SDK missing or unverified. Retry setup from the tray.");
             return false;
         }
 

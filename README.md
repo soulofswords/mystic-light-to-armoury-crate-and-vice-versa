@@ -1,6 +1,6 @@
 # Mystic Light to Armoury Crate and Vice Versa
 
-[Download v1.4.1 for Windows](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/download/v1.4.1/Mystic-Light-Armoury-Crate-v1.4.1.zip) · [Release notes](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/tag/v1.4.1)
+[Download v1.5.0 for Windows](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/download/v1.5.0/Mystic-Light-Armoury-Crate-v1.5.0.zip) · [Release notes](https://github.com/soulofswords/mystic-light-to-armoury-crate-and-vice-versa/releases/tag/v1.5.0)
 
 Choose one app as the source. The bridge watches its saved lighting effect and drives compatible hardware from the other brand. It runs in the Windows notification area. This does not add hardware tiles or change the effect picker in the receiving app.
 
@@ -21,7 +21,7 @@ Before moving or removing the folder, uncheck **Start at sign-in**, then exit. R
 
 Starting with v1.4.0, the tray app checks the public GitHub repository for the latest stable release about 30 seconds after launch and daily while running. If the check fails, it retries in an hour. Right-click the rainbow ring and choose **Check for updates** to check immediately.
 
-When a newer release is available, choose **Update to v…**. This downloads the Windows ZIP, verifies its SHA-256 against GitHub’s release metadata, replaces the bridge files and restarts sync. Keep the folder writable. Your mode, sign-in preference and separately installed MSI SDK stay in place. Reverse sync may ask for administrator approval again. An interrupted download leaves the running version in place. If file replacement fails the bridge attempts to restore the old files.
+When a newer release is available, choose **Update to v…**. This downloads the Windows ZIP, verifies its SHA-256 against GitHub’s release metadata, replaces the bridge files and restarts sync. Keep the folder writable. Your mode, sign-in preference and MSI SDK stay in place. Reverse sync may ask for administrator approval again. An interrupted download leaves the running version in place. If file replacement fails the bridge attempts to restore the old files.
 
 **Upgrading from v1.3.0 or earlier** requires one manual download because those versions have no updater. Exit the old tray app, extract the ZIP, copy the contents of its versioned folder over your existing bridge folder and open **RGB Bridge.exe**. Keep the original folder path to preserve sign-in startup.
 
@@ -35,10 +35,12 @@ The MS-7C91 board supplies the effect, speed and brightness through its PCH sett
 
 ### Armoury Crate controls MSI lighting
 
-1. Download [MSI's Mystic Light SDK](https://www.msi.com/Landing/mystic-light-rgb-gaming-pc/download). Copy **MysticLight_SDK.dll** from the x86 build (version 1.0.0.8) to **bin\x86\CrossBrand** next to CrossBrand.exe. The vendor DLL is separate. The bridge checks the tested DLL's SHA-256 before use.
+1. Choose an Aura → MSI target from the tray or run **List MSI Devices.bat**. On first use, the bridge automatically downloads [MSI's Mystic Light SDK](https://www.msi.com/Landing/mystic-light-rgb-gaming-pc/download) and installs only the verified x86 DLL (1.0.0.8) in **bin\x86\CrossBrand**. Keep the extracted folder writable. Future runs reuse the file offline.
 2. In Armoury Crate → Lighting & Aura Sync → Sync devices, check the source device. Choose an effect under **Aura Effects**. Use **Single** for color effects. **Check Aura Color.bat** reports the detected effect and color when available.
-3. Run **List MSI Devices.bat**. MSI discovery and writes request Windows administrator approval. On the test system, ordinary user access timed out. No registry permission change or reboot override is needed.
+3. MSI discovery and writes request Windows administrator approval. On the test system, ordinary user access timed out. No registry permission change or reboot override is needed.
 4. Run **Armoury Crate to All MSI.bat** for all listed devices or **Armoury Crate to MSI GPU.bat** for graphics cards only. Approve the prompt for the trusted local build. Look for **Syncing** in the tray menu. Reapply the desired profile in Mystic Light after quitting if needed.
+
+If setup fails, check your connection and select the MSI target again. A different DLL is never overwritten. Move an unrecognized DLL out of the folder before retrying. If MSI changes the package, check for a bridge update. MSI → ASUS operation does not require this SDK.
 
 ## Effect support
 

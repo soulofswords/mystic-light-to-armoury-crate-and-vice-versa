@@ -239,8 +239,16 @@ namespace MSI_ASUS_RGB_Bridge
             }
             if(reverse)
             {
-                if(!MysticDevices.CheckLibrary())
+                try
                 {
+                    string folder=AppDomain.CurrentDomain.BaseDirectory;
+                    if(!File.Exists(Path.Combine(folder,MsiSdk.Library)))
+                        Console.WriteLine("Downloading the Mystic Light SDK from MSI…");
+                    MsiSdk.Ensure(folder);
+                }
+                catch(Exception ex)
+                {
+                    Console.WriteLine("MSI SDK setup failed. "+ex.Message);
                     if(!Console.IsInputRedirected && mode=="type:MSI_MB") Console.ReadLine();
                     return 1;
                 }
